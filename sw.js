@@ -1,5 +1,5 @@
 // TGVM : garde l'application en cache (hors ligne) et isole Forge pour qu'elle utilise tous les cœurs.
-const CACHE = "tgvm-fichiers-3.9a";
+const CACHE = "tgvm-fichiers-3.9b";
 const CORE = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 // les sites séparés (vidéos, fichiers, jeu) partagent la même adresse : chacun n'efface que ses propres copies
@@ -17,7 +17,9 @@ self.addEventListener("fetch", e => {
   const forgeDoc = u.pathname.includes("/forge/") && (q.mode === "navigate" || q.destination === "document");
   e.respondWith((async () => {
     const hit = await caches.match(q, { ignoreSearch: true });
-    const net = fetch(q).then(r => { if (r && r.status === 200 && r.type === "basic") { const c = r.clone(); caches.open(CACHE).then(k => k.put(q, c)); } return r; }).catch(() => hit);
+    // les pages et le code sont toujours revérifiés auprès du site : jamais une copie vieille de dix minutes
+    const page = q.mode === "navigate" || /(\/|\.html|\.js|\.json)$/i.test(u.pathname);
+    const net = (page ? fetch(q, { cache: "no-cache" }) : fetch(q)).then(r => { if (r && r.status === 200 && r.type === "basic") { const c = r.clone(); caches.open(CACHE).then(k => k.put(q, c)); } return r; }).catch(() => hit);
     // les pages s'ouvrent d'abord depuis Internet (toujours la dernière version), le cache sert hors ligne
     // toujours la dernière version quand il y a Internet ; le cache sert seulement hors ligne
     const r = (await net) || hit;
